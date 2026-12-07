@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ChevronDown,
   Download,
   FileSpreadsheet,
@@ -29,12 +30,14 @@ export interface TitleBarDemoActions {
 export interface TitleBarProps {
   sectionLabel: string;
   demoActions?: TitleBarDemoActions;
+  onReturnToOverview?: () => void;
   showWindowControls?: boolean;
 }
 
 export function TitleBar({
   sectionLabel,
   demoActions,
+  onReturnToOverview,
   showWindowControls,
 }: TitleBarProps) {
   const renderWindowControls = showWindowControls ?? isTauriRuntime();
@@ -99,6 +102,17 @@ export function TitleBar({
       </div>
 
       <div className="flex items-center gap-1.5">
+        {onReturnToOverview ? (
+          <button
+            type="button"
+            onClick={onReturnToOverview}
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-[var(--niti-text-secondary)] transition-colors duration-150 hover:bg-[var(--niti-btn-secondary-bg)] hover:text-[var(--niti-text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--niti-focus-ring)] focus-visible:outline-none"
+          >
+            <ArrowLeft size={12} strokeWidth={1.6} aria-hidden="true" />
+            <span>Back to Overview</span>
+          </button>
+        ) : null}
+
         {demoActions ? (
           <div ref={demoMenuRef} className="relative">
             <button

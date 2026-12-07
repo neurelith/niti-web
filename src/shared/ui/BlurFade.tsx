@@ -8,6 +8,7 @@ export interface BlurFadeProps {
   delay?: number;
   duration?: number;
   yOffset?: number;
+  /** Retained for API compatibility; animations use pure GPU-composited transform and opacity. */
   blur?: string;
   inView?: boolean;
   className?: string;
@@ -16,29 +17,28 @@ export interface BlurFadeProps {
 export function BlurFade({
   children,
   delay = 0,
-  duration = 0.22,
-  yOffset = 8,
-  blur = "6px",
+  duration = 0.24,
+  yOffset = 10,
   inView = false,
   className,
 }: BlurFadeProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const clampedDuration = Math.min(0.25, Math.max(0.1, duration));
+  const clampedDuration = Math.min(0.32, Math.max(0.12, duration));
 
   const initialVariant = prefersReducedMotion
     ? { opacity: 0 }
-    : { opacity: 0, y: yOffset, filter: `blur(${blur})` };
+    : { opacity: 0, y: yOffset };
 
   const visibleVariant = prefersReducedMotion
     ? { opacity: 1 }
-    : { opacity: 1, y: 0, filter: "blur(0px)" };
+    : { opacity: 1, y: 0 };
 
   if (inView) {
     return (
       <motion.div
         initial={initialVariant}
         whileInView={visibleVariant}
-        viewport={{ once: true, amount: 0.2 }}
+        viewport={{ once: true, amount: 0.16 }}
         transition={{
           duration: prefersReducedMotion ? 0.14 : clampedDuration,
           delay: prefersReducedMotion ? 0 : delay,

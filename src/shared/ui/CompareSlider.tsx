@@ -1,5 +1,13 @@
 import { GripVertical } from "lucide-react";
 import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import {
   useCallback,
   useRef,
   useState,
@@ -31,24 +39,69 @@ export function CompareSlider({
   className,
 }: CompareSliderProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [dragging, setDragging] = useState(false);
   const draggingRef = useRef(false);
-  const [position, setPosition] = useState<number>(() =>
-    clampPct(defaultPosition),
+  const prefersReducedMotion = Boolean(useReducedMotion());
+
+  const initialPct = clampPct(defaultPosition);
+  const [snappedPct, setSnappedPct] = useState<number>(() =>
+    Math.round(initialPct),
   );
 
-  const updateFromClientX = useCallback((clientX: number) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const pct = ((clientX - rect.left) / rect.width) * 100;
-    setPosition(clampPct(pct));
-  }, []);
+  const targetPct = useMotionValue(initialPct);
+  const springPct = useSpring(targetPct, {
+    stiffness: 420,
+    damping: 38,
+    mass: 0.5,
+  });
+
+  const clipRightPct = useTransform(springPct, (v) => 100 - v);
+  const clipPath = useMotionTemplate`inset(0 ${clipRightPct}% 0 0)`;
+  const dividerTranslateX = useTransform(springPct, (v) => `${v}%`);
+
+  const setImmediatePct = useCallback(
+    (next: number) => {
+      const clamped = clampPct(next);
+      targetPct.set(clamped);
+      springPct.jump(clamped);
+      if (stageRef.current) {
+        stageRef.current.setAttribute(
+          "aria-valuenow",
+          String(Math.round(clamped)),
+        );
+      }
+      return clamped;
+    },
+    [springPct, targetPct],
+  );
+
+  const snapToPct = useCallback(
+    (next: number) => {
+      const clamped = clampPct(next);
+      targetPct.set(clamped);
+      if (prefersReducedMotion) {
+        springPct.jump(clamped);
+      }
+      setSnappedPct(Math.round(clamped));
+    },
+    [prefersReducedMotion, springPct, targetPct],
+  );
+
+  const updateFromClientX = useCallback(
+    (clientX: number) => {
+      if (!Number.isFinite(clientX)) return;
+      const el = stageRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      if (!Number.isFinite(pct)) return;
+      setImmediatePct(pct);
+    },
+    [setImmediatePct],
+  );
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     draggingRef.current = true;
-    setDragging(true);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -65,7 +118,7 @@ export function CompareSlider({
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     if (!draggingRef.current) return;
     draggingRef.current = false;
-    setDragging(false);
+    setSnappedPct(Math.round(targetPct.get()));
     try {
       if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
@@ -78,20 +131,18 @@ export function CompareSlider({
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      setPosition((p) => clampPct(p - 5));
+      snapToPct(targetPct.get() - 5);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      setPosition((p) => clampPct(p + 5));
+      snapToPct(targetPct.get() + 5);
     } else if (event.key === "Home") {
       event.preventDefault();
-      setPosition(0);
+      snapToPct(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setPosition(100);
+      snapToPct(100);
     }
   }
-
-  const rounded = Math.round(position);
 
   return (
     <div
@@ -106,7 +157,7 @@ export function CompareSlider({
           <span
             className={cn(
               "inline-flex items-center gap-1.5 transition-opacity",
-              rounded === 0
+              snappedPct === 0
                 ? "text-[var(--niti-text-tertiary)] opacity-55"
                 : "text-[var(--accent-brass)]",
             )}
@@ -117,13 +168,16 @@ export function CompareSlider({
             />
             <span>{beforeLabel}</span>
           </span>
-          <span aria-hidden="true" className="text-[var(--niti-hairline-strong)]">
+          <span
+            aria-hidden="true"
+            className="text-[var(--niti-hairline-strong)]"
+          >
             /
           </span>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 transition-opacity",
-              rounded === 100
+              snappedPct === 100
                 ? "text-[var(--niti-text-tertiary)] opacity-55"
                 : "text-[var(--accent-viridian)]",
             )}
@@ -144,15 +198,14 @@ export function CompareSlider({
               { label: "View After (100%)", target: 0 },
             ] as const
           ).map((snap) => {
-            const active = Math.abs(rounded - snap.target) <= 2;
+            const active = Math.abs(snappedPct - snap.target) <= 2;
             return (
               <button
                 key={snap.label}
                 type="button"
                 onClick={() => {
                   draggingRef.current = false;
-                  setDragging(false);
-                  setPosition(snap.target);
+                  snapToPct(snap.target);
                 }}
                 className={cn(
                   "cursor-pointer rounded-full border px-2.5 py-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--niti-focus-ring)] focus-visible:outline-none",
@@ -168,7 +221,7 @@ export function CompareSlider({
         </div>
       </div>
 
-      {/* Interactive Clip-Path Viewport (Full-Width Layers, Zero Reflow) */}
+      {/* Interactive GPU-Driven Clip-Path Viewport (Zero pointermove React re-renders) */}
       <div
         ref={stageRef}
         role="slider"
@@ -176,48 +229,40 @@ export function CompareSlider({
         aria-label={`Compare ${beforeLabel} and ${afterLabel}`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={rounded}
+        aria-valuenow={snappedPct}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className="relative min-h-[380px] w-full cursor-ew-resize overflow-hidden select-none focus-visible:ring-2 focus-visible:ring-[var(--niti-focus-ring)] focus-visible:ring-inset focus-visible:outline-none sm:min-h-[260px]"
+        className="relative flex min-h-[340px] w-full cursor-ew-resize items-stretch overflow-hidden select-none focus-visible:ring-2 focus-visible:ring-[var(--niti-focus-ring)] focus-visible:ring-inset focus-visible:outline-none sm:min-h-[260px]"
       >
-        {/* Base Layer: After (Full Width 100%, Untouched Flow) */}
-        <div className="absolute inset-0 flex h-full w-full items-center bg-[var(--niti-surface-elevated)]">
+        {/* Base Layer: After (natural flow height prevents mobile clipping) */}
+        <div className="relative z-[1] flex w-full items-center bg-[var(--niti-surface-elevated)]">
           {afterContent}
         </div>
 
-        {/* Overlay Layer: Before (Full Width 100%, Clipped via inset) */}
-        <div
+        {/* Overlay Layer: Before (Clipped via MotionValue without React setState) */}
+        <motion.div
           aria-hidden="true"
-          style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
-          className={cn(
-            "pointer-events-none absolute inset-0 flex h-full w-full items-center bg-[var(--niti-canvas)]",
-            dragging
-              ? "transition-none"
-              : "transition-[clip-path] duration-200 ease-out",
-          )}
+          style={{ clipPath }}
+          className="pointer-events-none absolute inset-0 z-[2] flex h-full w-full items-center bg-[var(--niti-canvas)] will-change-[clip-path]"
         >
           {beforeContent}
-        </div>
+        </motion.div>
 
-        {/* Vertical Divider Line + Brass Handle */}
-        <div
+        {/* GPU-Composited translateX Divider Wrapper + Brass Handle */}
+        <motion.div
           aria-hidden="true"
-          style={{ left: `${position}%` }}
-          className={cn(
-            "pointer-events-none absolute top-0 bottom-0 z-[5] w-[1.5px] -translate-x-1/2 bg-[var(--accent-brass)]",
-            dragging
-              ? "transition-none"
-              : "transition-[left] duration-200 ease-out",
-          )}
+          style={{ x: dividerTranslateX }}
+          className="pointer-events-none absolute inset-0 z-[5] will-change-transform"
         >
-          <span className="absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--accent-brass-border)] bg-[var(--niti-surface-elevated)] text-[var(--niti-text-primary)] shadow-[var(--niti-shadow-elevated)]">
-            <GripVertical size={14} strokeWidth={1.5} />
-          </span>
-        </div>
+          <div className="relative h-full w-[1.5px] -translate-x-1/2 bg-[var(--accent-brass)]">
+            <span className="absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--accent-brass-border)] bg-[var(--niti-surface-elevated)] text-[var(--niti-text-primary)] shadow-[var(--niti-shadow-elevated)]">
+              <GripVertical size={14} strokeWidth={1.5} />
+            </span>
+          </div>
+        </motion.div>
       </div>
     </div>
   );

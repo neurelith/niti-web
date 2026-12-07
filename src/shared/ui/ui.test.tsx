@@ -241,9 +241,44 @@ describe("shared/ui primitives", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "View After (100%)" }));
     expect(slider.getAttribute("aria-valuenow")).toBe("0");
+
+    // Pointer drag updates aria-valuenow directly without React setState churn
+    const originalPointerEvent = globalThis.PointerEvent;
+    class TestPointerEvent extends MouseEvent {
+      readonly pointerId: number;
+      constructor(
+        type: string,
+        params: MouseEventInit & { pointerId?: number } = {},
+      ) {
+        super(type, params);
+        this.pointerId = params.pointerId ?? 1;
+      }
+    }
+    globalThis.PointerEvent =
+      TestPointerEvent as unknown as typeof PointerEvent;
+    try {
+      vi.spyOn(slider, "getBoundingClientRect").mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 400,
+        bottom: 260,
+        width: 400,
+        height: 260,
+        toJSON: () => ({}),
+      });
+      fireEvent.pointerDown(slider, { clientX: 300, pointerId: 1 });
+      fireEvent.pointerMove(slider, { clientX: 100, pointerId: 1 });
+      expect(slider.getAttribute("aria-valuenow")).toBe("25");
+      fireEvent.pointerUp(slider, { pointerId: 1 });
+      expect(slider.getAttribute("aria-valuenow")).toBe("25");
+    } finally {
+      globalThis.PointerEvent = originalPointerEvent;
+    }
   });
 
-  it("switches AccordionOS tabs and morphs live CA stage artifacts", async () => {
+  it("switches AccordionOS tabs via click and keyboard and morphs live CA stage artifacts", async () => {
     render(
       <MotionProvider>
         <AccordionOS autoplayMs={0} />
@@ -254,12 +289,23 @@ describe("shared/ui primitives", () => {
       screen.getByText("Section 80C / 80D Ceiling Calculator"),
     ).toBeDefined();
 
-    fireEvent.click(
-      screen.getByRole("tab", { name: /AIS vs\. Bank Triage/ }),
-    );
+    const firstTab = screen.getByRole("tab", { name: /80C \/ 80D \/ 80TTA/ });
+    const triageTab = screen.getByRole("tab", { name: /AIS vs\. Bank Triage/ });
+    // Hovering without clicking must not jump layout under cursor
+    fireEvent.mouseEnter(triageTab);
+    expect(firstTab.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(triageTab);
     await waitFor(() => {
       expect(
         screen.getByText("AIS vs. Form 16 Interest Delta"),
+      ).toBeDefined();
+    });
+
+    fireEvent.keyDown(triageTab, { key: "ArrowDown" });
+    await waitFor(() => {
+      expect(
+        screen.getByText("Partner Sign-Off Outbox Preview"),
       ).toBeDefined();
     });
   });
@@ -299,10 +345,12 @@ describe("shared/ui primitives", () => {
 
     const gridCanvas = screen.getByTestId("interactive-grid-bg");
     expect(gridCanvas).toBeDefined();
-    expect(gridCanvas.style.filter).toBe("blur(1.75px)");
+    expect(gridCanvas.getAttribute("data-theme-mode")).toBe("obsidian");
+    expect(gridCanvas.style.filter).toBe("");
 
     document.documentElement.setAttribute("data-theme", "stone");
     await waitFor(() => {
+      expect(gridCanvas.getAttribute("data-theme-mode")).toBe("stone");
       expect(gridCanvas.style.filter).toBe("");
     });
     document.documentElement.removeAttribute("data-theme");

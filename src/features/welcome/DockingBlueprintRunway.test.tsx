@@ -1,5 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { MotionProvider } from "../../shared/motion";
 import { WelcomePage } from "./WelcomePage";
@@ -19,17 +19,19 @@ beforeAll(() => {
     }
     vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
   }
-  if (typeof window.scrollTo === "function") {
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-  }
 });
 
-describe("DockingBlueprintRunway & App landing flow", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+describe("Landing page routing, deferred polling & workspace handoff", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   });
 
-  it("unlocks cube and locks telemetry immediately under prefers-reduced-motion", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps hero cube solved and interactive under prefers-reduced-motion", async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes("prefers-reduced-motion"),
@@ -59,17 +61,48 @@ describe("DockingBlueprintRunway & App landing flow", () => {
         expect(cube.getAttribute("data-solved")).toBe("true");
         expect(cube.getAttribute("data-interactive")).toBe("true");
       });
-      expect(
-        screen.queryByRole("button", {
-          name: /Scroll runway to solve/,
-        }),
-      ).toBeNull();
     } finally {
       window.matchMedia = originalMatchMedia;
     }
   });
 
-  it("bypasses welcome runway directly to workspace when ?workspace=1 is set", async () => {
+  it("defers sidecar polling on / landing page, enters workspace on CTA click, and returns via Back to Overview", async () => {
+    const fetchSpy = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    render(<App />);
+
+    expect(
+      screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
+    ).toBeDefined();
+    expect(screen.queryByText("01 / WORKBENCH")).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Launch Interactive Demo" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("01 / WORKBENCH")).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Overview" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
+      ).toBeDefined();
+    });
+  });
+
+  it("bypasses landing page directly to workspace when ?workspace=1 is set", async () => {
     const originalUrl = window.location.href;
     window.history.replaceState({}, "", "/?workspace=1");
 
@@ -94,17 +127,16 @@ describe("DockingBlueprintRunway & App landing flow", () => {
       });
 
       expect(
-        screen.queryByRole("region", {
-          name: "Niti interactive docking blueprint intro",
-        }),
+        screen.queryByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
       ).toBeNull();
-      expect(screen.queryByText("00 / LOCAL CA WORKSTATION")).toBeNull();
       expect(screen.getByText("01 / WORKBENCH")).toBeDefined();
+      expect(
+        screen.getByRole("button", { name: "Back to Overview" }),
+      ).toBeDefined();
 
       unmountApp();
     } finally {
       window.history.replaceState({}, "", originalUrl);
-      vi.unstubAllGlobals();
     }
   });
 });

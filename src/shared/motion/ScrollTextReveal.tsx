@@ -1,6 +1,5 @@
 import {
   motion,
-  useMotionTemplate,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -31,39 +30,18 @@ function RevealWord({
   const [start, end] = range;
   const mid = start + (end - start) * 0.55;
 
-  const opacity = useTransform(progress, [start, end], [0.14, 1]);
-  const y = useTransform(progress, [start, end], [10, 0]);
-  const blurPx = useTransform(progress, [start, end], [2.5, 0]);
-  const filter = useMotionTemplate`blur(${blurPx}px)`;
-
-  const scale = useTransform(
-    progress,
-    [start, mid, end],
-    highlight ? [1, 1.025, 1] : [1, 1, 1],
-  );
-  const color = useTransform(
-    progress,
-    [start, mid, end],
-    highlight
-      ? [
-          "var(--niti-text-secondary)",
-          "var(--accent-viridian)",
-          "var(--accent-viridian)",
-        ]
-      : [
-          "var(--niti-text-secondary)",
-          "var(--niti-text-primary)",
-          "var(--niti-text-primary)",
-        ],
-  );
+  const opacity = useTransform(progress, [start, end], [0.22, 1]);
+  const y = useTransform(progress, [start, end], [8, 0]);
   const underlineScaleX = useTransform(progress, [mid, end], [0, 1]);
 
   return (
     <motion.span
-      style={{ opacity, y, filter, scale, color }}
+      style={{ opacity, y }}
       className={cn(
-        "relative mr-[0.26em] inline-block will-change-[transform,opacity,filter]",
-        highlight ? "pb-1 font-bold" : "font-medium",
+        "relative mr-[0.26em] inline-block will-change-[transform,opacity]",
+        highlight
+          ? "pb-1 font-bold text-[var(--accent-viridian)]"
+          : "font-medium text-[var(--niti-text-primary)]",
       )}
     >
       {word}
@@ -89,13 +67,14 @@ export function ScrollTextReveal({
 
   const { scrollYProgress } = useScroll({
     target: wrapperRef,
-    container: containerRef,
+    ...(containerRef ? { container: containerRef } : {}),
     offset: ["start 0.86", "end 0.44"],
   });
 
-  const railScaleY = useSpring(scrollYProgress, {
-    stiffness: 260,
-    damping: 30,
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 280,
+    damping: 32,
+    mass: 0.5,
     restDelta: 0.001,
   });
 
@@ -149,7 +128,7 @@ export function ScrollTextReveal({
         className="absolute top-1 bottom-1 left-0 w-[2px] overflow-hidden rounded-full bg-[var(--niti-hairline)]"
       >
         <motion.div
-          style={{ scaleY: railScaleY }}
+          style={{ scaleY: smoothProgress }}
           className="h-full w-full origin-top rounded-full bg-gradient-to-b from-[var(--accent-viridian)] to-[var(--accent-brass)]"
         />
       </div>
@@ -168,7 +147,7 @@ export function ScrollTextReveal({
             <RevealWord
               key={`${idx}-${word}`}
               word={word}
-              progress={scrollYProgress}
+              progress={smoothProgress}
               range={[start, end]}
               highlight={highlightSet.has(clean)}
             />

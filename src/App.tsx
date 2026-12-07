@@ -214,16 +214,39 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (showWelcome) return undefined;
     void refreshSidecars();
     const timer = setInterval(() => void refreshSidecars(), 2000);
     return () => clearInterval(timer);
-  }, [refreshSidecars]);
+  }, [refreshSidecars, showWelcome]);
 
   useEffect(() => {
+    if (showWelcome) return;
     void api
       .recommendation()
       .then(setRecommendation)
       .catch(() => setRecommendation(null));
+  }, [showWelcome]);
+
+  const enterWorkspace = useCallback(() => {
+    setShowWelcome(false);
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const returnToOverview = useCallback(() => {
+    setShowWelcome(true);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("workspace")) {
+        url.searchParams.delete("workspace");
+        window.history.replaceState({}, "", url.toString());
+      }
+      if (typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0 });
+      }
+    }
   }, []);
 
   const runSample = useCallback(async () => {
@@ -360,9 +383,9 @@ export default function App() {
             key="welcome-page"
             theme={theme}
             onToggleTheme={toggleTheme}
-            onEnterWorkspace={() => setShowWelcome(false)}
+            onEnterWorkspace={enterWorkspace}
             onRunSample={() => {
-              setShowWelcome(false);
+              enterWorkspace();
               void runSample();
             }}
             cubeState={cubeStatus.state}
@@ -380,6 +403,7 @@ export default function App() {
               titleBar={
                 <TitleBar
                   sectionLabel={shortTitle}
+                  onReturnToOverview={returnToOverview}
                   demoActions={{
                     busy: controlsBusy,
                     tallyOpening,

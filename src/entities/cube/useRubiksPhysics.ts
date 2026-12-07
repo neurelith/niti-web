@@ -452,7 +452,7 @@ export function useRubiksPhysics({
   useLayoutEffect(() => {
     applyCoreTransform();
     applyPivotTransform();
-  });
+  }, [model.activeSlice, applyCoreTransform, applyPivotTransform]);
 
   const clearAutoTimer = useCallback(() => {
     if (autoTimerRef.current !== null) {

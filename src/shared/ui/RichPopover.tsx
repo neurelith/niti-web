@@ -252,29 +252,27 @@ export function RichPopover({
                 ? { opacity: 0 }
                 : {
                     opacity: 0,
-                    scale: 0.95,
+                    scale: 0.96,
                     y: side === "bottom" ? -4 : 4,
-                    filter: "blur(8px)",
                   }
             }
             animate={
               prefersReducedMotion
                 ? { opacity: 1 }
-                : { opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }
+                : { opacity: 1, scale: 1, y: 0 }
             }
             exit={
               prefersReducedMotion
                 ? { opacity: 0 }
                 : {
                     opacity: 0,
-                    scale: 0.96,
+                    scale: 0.97,
                     y: side === "bottom" ? -3 : 3,
-                    filter: "blur(4px)",
                   }
             }
             transition={{ duration: 0.18, ease: STRONG_EASE_OUT }}
             className={cn(
-              "absolute z-[var(--z-popover)] w-[290px] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-lg)] border border-[var(--niti-hairline-strong)] bg-[var(--niti-surface-elevated)]/98 p-4 text-left shadow-[var(--niti-specular-top),var(--niti-dock-shadow)] backdrop-blur-2xl sm:w-[320px]",
+              "absolute z-[var(--z-popover)] w-[290px] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-lg)] border border-[var(--niti-hairline-strong)] bg-[var(--niti-surface-elevated)]/98 p-4 text-left shadow-[var(--niti-specular-top),var(--niti-dock-shadow)] backdrop-blur-md sm:w-[320px]",
               sideClasses,
               staticAlignClass,
               popoverClassName,

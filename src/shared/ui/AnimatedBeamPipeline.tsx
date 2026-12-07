@@ -8,7 +8,8 @@ import {
   UserCheck,
   type LucideIcon,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useInView, useReducedMotion } from "motion/react";
+import { useRef } from "react";
 import { cn } from "./cn";
 
 interface PipelineNode {
@@ -124,11 +125,15 @@ function NodePill({
 }
 
 export function AnimatedBeamPipeline({ className }: { className?: string }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(containerRef, { amount: 0.15 });
   const prefersReducedMotion = useReducedMotion();
+  const shouldAnimate = isInView && !prefersReducedMotion;
   const allPaths = [...INPUT_NODES, ...OUTPUT_NODES];
 
   return (
     <div
+      ref={containerRef}
       role="region"
       aria-label="Niti local document pipeline"
       className={cn(
@@ -154,7 +159,7 @@ export function AnimatedBeamPipeline({ className }: { className?: string }) {
                   stroke="var(--niti-hairline-strong)"
                   strokeWidth="1.25"
                 />
-                {!prefersReducedMotion ? (
+                {shouldAnimate ? (
                   <motion.path
                     d={node.pathD}
                     fill="none"

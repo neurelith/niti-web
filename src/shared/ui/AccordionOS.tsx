@@ -1,6 +1,6 @@
 import { Calculator, FileWarning, MailCheck, ShieldCheck } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { smoothEase, snappySpring } from "../motion";
 import { Badge } from "./Badge";
 import { DecryptedText } from "./DecryptedText";
@@ -261,13 +261,19 @@ export function AccordionOS({
   autoplayMs = 5200,
   className,
 }: AccordionOSProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(containerRef, { amount: 0.2 });
   const prefersReducedMotion = useReducedMotion();
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const [pausedByHover, setPausedByHover] = useState(false);
   const [manualLock, setManualLock] = useState(false);
 
   const isAutoPlaying =
-    !prefersReducedMotion && !pausedByHover && !manualLock && autoplayMs > 0;
+    isInView &&
+    !prefersReducedMotion &&
+    !pausedByHover &&
+    !manualLock &&
+    autoplayMs > 0;
 
   useEffect(() => {
     if (!isAutoPlaying || items.length <= 1) return undefined;
@@ -283,8 +289,33 @@ export function AccordionOS({
     return () => clearInterval(timer);
   }, [autoplayMs, isAutoPlaying, items]);
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    if (items.length === 0) return;
+    let nextIdx: number | null = null;
+    if (event.key === "ArrowDown") {
+      nextIdx = (idx + 1) % items.length;
+    } else if (event.key === "ArrowUp") {
+      nextIdx = (idx - 1 + items.length) % items.length;
+    } else if (event.key === "Home") {
+      nextIdx = 0;
+    } else if (event.key === "End") {
+      nextIdx = items.length - 1;
+    }
+    if (nextIdx === null) return;
+    event.preventDefault();
+    const nextItem = items[nextIdx];
+    if (!nextItem) return;
+    setManualLock(true);
+    setActiveId(nextItem.id);
+    const tabs = event.currentTarget
+      .closest('[role="tablist"]')
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[nextIdx]?.focus();
+  }
+
   return (
     <div
+      ref={containerRef}
       onMouseEnter={() => setPausedByHover(true)}
       onMouseLeave={() => setPausedByHover(false)}
       className={cn(
@@ -295,10 +326,11 @@ export function AccordionOS({
       {/* Left Column: Borderless Hairline Editorial Index */}
       <div
         role="tablist"
+        aria-orientation="vertical"
         aria-label="CA workflow checkpoints"
         className="flex flex-col divide-y divide-[var(--niti-hairline)] border-y border-[var(--niti-hairline-strong)]"
       >
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const isActive = item.id === activeId;
           return (
             <div key={item.id} className="relative">
@@ -321,7 +353,7 @@ export function AccordionOS({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onMouseEnter={() => setActiveId(item.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 onClick={() => {
                   setManualLock(true);
                   setActiveId(item.id);
@@ -363,21 +395,21 @@ export function AccordionOS({
                 </span>
               </button>
 
-              <AnimatePresence initial={false}>
-                {isActive ? (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: smoothEase }}
-                    className="overflow-hidden"
-                  >
-                    <p className="pb-4 pl-8 text-xs leading-relaxed text-[var(--niti-text-secondary)]">
-                      {item.summary}
-                    </p>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
+              <div
+                aria-hidden={!isActive}
+                className={cn(
+                  "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                  isActive
+                    ? "grid-rows-[1fr] opacity-100"
+                    : "grid-rows-[0fr] opacity-0",
+                )}
+              >
+                <div className="overflow-hidden">
+                  <p className="pb-4 pl-8 text-xs leading-relaxed text-[var(--niti-text-secondary)]">
+                    {item.summary}
+                  </p>
+                </div>
+              </div>
             </div>
           );
         })}
@@ -395,13 +427,13 @@ export function AccordionOS({
             initial={
               prefersReducedMotion
                 ? { opacity: 1 }
-                : { opacity: 0, y: 8, filter: "blur(4px)" }
+                : { opacity: 0, y: 6, scale: 0.99 }
             }
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
               prefersReducedMotion
                 ? { opacity: 0 }
-                : { opacity: 0, y: -6, filter: "blur(3px)" }
+                : { opacity: 0, y: -4, scale: 0.99 }
             }
             transition={snappySpring}
             className="h-full"

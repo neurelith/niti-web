@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 
 describe("WelcomePage", () => {
-  it("renders all 5 showcase chapters without intro buttons, supports RichPopover & MorphingDialog, and triggers callbacks", async () => {
+  it("renders editorial hero with immediately interactive cube, OBLIQ perspective showcase tabs, and CA chapters", async () => {
     const onEnterWorkspace = vi.fn();
     const onRunSample = vi.fn();
     const onToggleTheme = vi.fn();
@@ -40,31 +40,58 @@ describe("WelcomePage", () => {
       </MotionProvider>,
     );
 
-    // Immediate readable hero at 0px scroll with zero blocking overlay or intro buttons
-    expect(screen.getByText("00 / LOCAL CA WORKSTATION")).toBeDefined();
+    // Calm editorial hero at 0px scroll with no blocking overlay or scroll-hijack HUD
+    expect(
+      screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
+    ).toBeDefined();
     expect(
       screen.getByRole("heading", {
         level: 1,
         name: /Autonomous local intelligence for Indian Chartered Accountants\./,
       }),
     ).toBeDefined();
+    expect(screen.queryByText("Live Variance Calibration")).toBeNull();
     expect(screen.queryByRole("button", { name: /Replay intro/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Skip intro/i })).toBeNull();
-    expect(
-      screen.queryByRole("region", { name: "Niti workstation opening sequence" }),
-    ).toBeNull();
 
-    // Scrollable Docking Blueprint Runway + Interactive 3D Cube
-    expect(
-      screen.getByRole("region", {
-        name: "Niti interactive docking blueprint intro",
-      }),
-    ).toBeDefined();
+    // Immediately interactive 3D NitiCube (no 90svh scroll lock)
     const cube = screen.getByLabelText("Interactive 3D Niti Cube");
     expect(cube).toBeDefined();
-    expect(cube.getAttribute("data-solved")).toBe("false");
+    expect(cube.getAttribute("data-solved")).toBe("true");
+    expect(cube.getAttribute("data-interactive")).toBe("true");
 
-    // Origin-aware Frosted RichPopover badges
+    // Perspective Workbench Showcase with interactive Feed / Approvals / Audit tabs
+    expect(
+      screen.getByRole("region", { name: "Interactive CA Workbench Preview" }),
+    ).toBeDefined();
+    expect(
+      screen.getByText("AIS Savings & FD Interest Variance Flagged"),
+    ).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Approvals" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Partner Authorization Slip · outbox.queue_email"),
+      ).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simulate Sign-Off" }));
+    expect(screen.getByText("AUTHORIZED IN PREVIEW")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Audit" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("SHA-256 Tamper-Evident Working Paper Ledger"),
+      ).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Feed" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("AIS Savings & FD Interest Variance Flagged"),
+      ).toBeDefined();
+    });
+
+    // Origin-aware RichPopover specs
     const offlineBtn = screen.getByRole("button", { name: /100% Offline/ });
     fireEvent.click(offlineBtn);
     await waitFor(() => {
@@ -83,20 +110,22 @@ describe("WelcomePage", () => {
         name: /Rajesh Sharma · Pre-Filing Variance/,
       });
       expect(dialog).toBeDefined();
-      expect(within(dialog).getByText("client_01_computation.xlsx")).toBeDefined();
+      expect(
+        within(dialog).getByText("client_01_computation.xlsx"),
+      ).toBeDefined();
     });
     fireEvent.keyDown(window, { key: "Escape" });
 
-    // Scroll reveal chapter & architecture beam pipeline
-    expect(screen.getByText("01 / FILING REALITY")).toBeDefined();
-    expect(screen.getByText("02 / DETERMINISTIC PIPELINE")).toBeDefined();
+    // Workflow chapters
+    expect(screen.getByText("FILING REALITY")).toBeDefined();
+    expect(screen.getByText("DETERMINISTIC PIPELINE")).toBeDefined();
     expect(
       screen.getByRole("region", { name: "Niti local document pipeline" }),
     ).toBeDefined();
 
     // Reconciliation compare, AccordionOS & BentoShowcase
     expect(screen.getByText("80C / 80D / 80TTA")).toBeDefined();
-    expect(screen.getByText("03 / BUILT FOR PRACTICE")).toBeDefined();
+    expect(screen.getByText("BUILT FOR PRACTICE")).toBeDefined();
     expect(
       screen.getByRole("slider", {
         name: "Compare Before · Unreconciled Client Files and After · Niti Deterministic Reconciliation",
@@ -110,18 +139,23 @@ describe("WelcomePage", () => {
       ).toBeDefined();
     });
 
-    // Closing chapter
-    expect(screen.getByText("04 / WORKBENCH READY")).toBeDefined();
+    // Closing chapter & primary callbacks
+    expect(screen.getByText("LOCAL WORKBENCH")).toBeDefined();
 
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Open Workspace" })[0]!,
+      screen.getByRole("button", { name: "Launch Interactive Demo" }),
     );
     expect(onEnterWorkspace).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Launch CA Workbench" }),
+      screen.getByRole("button", { name: "Open Full Workbench" }),
     );
     expect(onEnterWorkspace).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Launch CA Workbench" }),
+    );
+    expect(onEnterWorkspace).toHaveBeenCalledTimes(3);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Try Sharma ITR Demo" }),

@@ -263,8 +263,7 @@ export function MorphingDialogContent({
                     opacity: 0,
                     x: originOffset.x,
                     y: originOffset.y,
-                    scale: 0.92,
-                    filter: "blur(6px)",
+                    scale: 0.94,
                   }
             }
             animate={
@@ -275,7 +274,6 @@ export function MorphingDialogContent({
                     x: 0,
                     y: 0,
                     scale: 1,
-                    filter: "blur(0px)",
                   }
             }
             exit={
@@ -283,10 +281,9 @@ export function MorphingDialogContent({
                 ? { opacity: 0, transition: { duration: 0.1 } }
                 : {
                     opacity: 0,
-                    x: originOffset.x * 0.5,
-                    y: originOffset.y * 0.5,
+                    x: originOffset.x * 0.45,
+                    y: originOffset.y * 0.45,
                     scale: 0.96,
-                    filter: "blur(4px)",
                     transition: { duration: 0.14, ease: smoothEase },
                   }
             }

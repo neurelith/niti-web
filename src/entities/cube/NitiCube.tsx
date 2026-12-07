@@ -192,7 +192,7 @@ export function NitiCube({
 
       {displayControls ? (
         <div className="mt-2.5 flex flex-col items-center gap-2">
-          <div className="font-mono-tabular flex items-center gap-1.5 text-[11px] opacity-0 transition-opacity duration-200 group-hover/cube:opacity-100 focus-within:opacity-100">
+          <div className="font-mono-tabular flex items-center gap-1.5 text-[11px] opacity-85 transition-opacity duration-200 sm:opacity-0 sm:group-hover/cube:opacity-100 sm:focus-within:opacity-100 [@media(hover:none)]:opacity-95">
             <button
               type="button"
               onClick={physics.scramble}

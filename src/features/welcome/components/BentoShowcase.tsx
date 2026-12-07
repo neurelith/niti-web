@@ -70,7 +70,7 @@ export function BentoShowcase() {
   const Icon = current.icon;
 
   return (
-    <div id="welcome-governance" className="scroll-mt-20">
+    <div id="welcome-governance" className="scroll-mt-28">
       {/* Discrete LayoutId Pill Tabs */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div

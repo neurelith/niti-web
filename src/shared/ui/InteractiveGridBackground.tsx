@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "./cn";
 
 export interface InteractiveGridBackgroundProps {
-  /** Hero landing mode renders the sweeping Cloudflare-style halftone wave & horizon glow; subtle mode keeps workspace calmer. */
+  /** Hero landing mode renders a wider responsive dot-matrix field; subtle mode keeps workspace calmer. */
   intensity?: "hero" | "subtle";
   className?: string;
 }
@@ -12,8 +12,6 @@ interface HalftoneThemePalette {
   baseRgb: string;
   accentRgb: string;
   peakRgb: string;
-  horizonInner: string;
-  horizonMid: string;
   minAlpha: number;
   maxWaveAlpha: number;
   maxCursorAlpha: number;
@@ -21,25 +19,19 @@ interface HalftoneThemePalette {
 
 const HALFTONE_PALETTES: Record<"obsidian" | "stone", HalftoneThemePalette> = {
   obsidian: {
-    // Strictly Obsidian Slate -> Sovereign Viridian -> Mint-Silver (zero orange)
     baseRgb: "184, 200, 198",
     accentRgb: "50, 184, 136",
     peakRgb: "128, 224, 188",
-    horizonInner: "rgba(50, 184, 136, 0.065)",
-    horizonMid: "rgba(22, 96, 74, 0.024)",
-    minAlpha: 0.015,
-    maxWaveAlpha: 0.075,
-    maxCursorAlpha: 0.18,
+    minAlpha: 0.018,
+    maxWaveAlpha: 0.072,
+    maxCursorAlpha: 0.19,
   },
   stone: {
-    // Crisp Graphite Ink + Deep Viridian on Warm Archival Paper (zero orange)
     baseRgb: "17, 22, 20",
     accentRgb: "19, 111, 80",
     peakRgb: "14, 92, 66",
-    horizonInner: "rgba(19, 111, 80, 0.045)",
-    horizonMid: "rgba(19, 111, 80, 0.015)",
-    minAlpha: 0.02,
-    maxWaveAlpha: 0.08,
+    minAlpha: 0.024,
+    maxWaveAlpha: 0.082,
     maxCursorAlpha: 0.17,
   },
 };
@@ -50,7 +42,7 @@ interface ClickRipple {
   age: number;
 }
 
-const BUCKET_COUNT = 6;
+const BUCKET_COUNT = 5;
 const TWO_PI = Math.PI * 2;
 
 function readThemeName(): "obsidian" | "stone" {
@@ -65,10 +57,9 @@ function clamp01(value: number): number {
 }
 
 /**
- * Cloudflare-inspired interactive halftone dot-matrix wave background.
- * Uses Niti's Sovereign Viridian & Titanium/Graphite palette (zero orange),
- * with soft optical canvas blur in Obsidian Dark mode and sharp halftone dots
- * in Warm Stone Light mode.
+ * Demand-driven interactive halftone dot-matrix background.
+ * Renders a crisp static archival matrix at 0% idle CPU/GPU cost, waking
+ * cleanly on pointer hover or click ripples without full-viewport CSS blur filters.
  */
 export function InteractiveGridBackground({
   intensity = "hero",
@@ -85,7 +76,10 @@ export function InteractiveGridBackground({
   paletteRef.current = HALFTONE_PALETTES[themeMode];
 
   useEffect(() => {
-    if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    if (
+      typeof document === "undefined" ||
+      typeof MutationObserver === "undefined"
+    ) {
       return undefined;
     }
     const syncTheme = () => {
@@ -122,14 +116,15 @@ export function InteractiveGridBackground({
 
     const context = ctx;
     const isHero = intensity === "hero";
-    const pitch = isHero ? 11 : 15;
-    const baseRadius = isHero ? 0.75 : 0.65;
-    const maxRadius = isHero ? 1.75 : 1.35;
+    const pitch = isHero ? 22 : 26;
+    const baseRadius = isHero ? 0.85 : 0.7;
+    const maxRadius = isHero ? 1.85 : 1.4;
     const cursorRadiusPx = isHero ? 210 : 150;
+    const cursorRadiusSq = cursorRadiusPx * cursorRadiusPx;
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let rafId: number | null = null;
     let lastTime = 0;
     let pointerInfluence = 0;
@@ -143,64 +138,44 @@ export function InteractiveGridBackground({
     };
     const ripples: ClickRipple[] = [];
 
-    // Reusable per-bucket coordinate arrays (batched draw calls = 6 fills/frame)
     const bucketX: number[][] = Array.from({ length: BUCKET_COUNT }, () => []);
     const bucketY: number[][] = Array.from({ length: BUCKET_COUNT }, () => []);
 
-    const resize = () => {
-      width = window.innerWidth + 24;
-      height = window.innerHeight + 24;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const drawFrame = (timeSec: number, dtSec: number) => {
+    const drawFrame = (dtSec: number) => {
       const palette = paletteRef.current;
       context.clearRect(0, 0, width, height);
 
-      // Update click wave ripples
       for (let r = ripples.length - 1; r >= 0; r -= 1) {
         ripples[r]!.age += dtSec;
-        if (ripples[r]!.age > 0.85) {
+        if (ripples[r]!.age > 0.75) {
           ripples.splice(r, 1);
         }
       }
 
       const targetInfluence = pointerInside ? 1 : 0;
       pointerInfluence +=
-        (targetInfluence - pointerInfluence) * (1 - Math.exp(-dtSec * 7));
+        (targetInfluence - pointerInfluence) * (1 - Math.exp(-dtSec * 8));
+      if (!pointerInside && pointerInfluence < 0.005) {
+        pointerInfluence = 0;
+      } else if (pointerInside && 1 - pointerInfluence < 0.005) {
+        pointerInfluence = 1;
+      }
 
       if (pointerInside) {
         if (pointer.x < -500) {
-          pointer.x = pointer.targetX + 12;
-          pointer.y = pointer.targetY + 12;
+          pointer.x = pointer.targetX;
+          pointer.y = pointer.targetY;
         } else {
           const lerp = 1 - Math.exp(-dtSec * 14);
-          pointer.x += (pointer.targetX + 12 - pointer.x) * lerp;
-          pointer.y += (pointer.targetY + 12 - pointer.y) * lerp;
+          pointer.x += (pointer.targetX - pointer.x) * lerp;
+          pointer.y += (pointer.targetY - pointer.y) * lerp;
+          if (Math.abs(pointer.targetX - pointer.x) < 0.35) {
+            pointer.x = pointer.targetX;
+          }
+          if (Math.abs(pointer.targetY - pointer.y) < 0.35) {
+            pointer.y = pointer.targetY;
+          }
         }
-      }
-
-      // Soft bottom-center atmospheric horizon luminescence (matches Cloudflare pattern luminance flow, Viridian tinted)
-      if (isHero) {
-        const glowX = width * 0.5;
-        const glowY = height * 1.02;
-        const glowRadius = Math.max(width, height) * 0.58;
-        const horizonGrad = context.createRadialGradient(
-          glowX,
-          glowY,
-          0,
-          glowX,
-          glowY,
-          glowRadius,
-        );
-        horizonGrad.addColorStop(0, palette.horizonInner);
-        horizonGrad.addColorStop(0.45, palette.horizonMid);
-        horizonGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-        context.fillStyle = horizonGrad;
-        context.fillRect(0, 0, width, height);
       }
 
       for (let b = 0; b < BUCKET_COUNT; b += 1) {
@@ -208,69 +183,63 @@ export function InteractiveGridBackground({
         bucketY[b]!.length = 0;
       }
 
-      const t = prefersReducedMotion ? 0 : timeSec * 0.85;
-      const horizonCenterX = width * 0.5;
       const invWidth = 1 / Math.max(1, width);
       const invHeight = 1 / Math.max(1, height);
       const scaleAlpha = isHero ? 1 : 0.62;
+      const hasCursor = pointerInfluence > 0.005 && pointer.x > -200;
+      const hasRipples = ripples.length > 0;
 
       for (let y = pitch * 0.5; y < height; y += pitch) {
         const ny = y * invHeight;
-        // Horizon lift concentrated gently along lower third so upper hero copy stays quiet
-        const horizonFactor =
-          isHero ? Math.pow(clamp01((ny - 0.28) / 0.72), 2.1) * 0.3 : 0;
+        const horizonRaw = isHero ? clamp01((ny - 0.32) / 0.68) : 0;
+        const horizonFactor = horizonRaw * horizonRaw * 0.24;
+        const yWave = Math.cos(y * 0.008) * 1.15;
 
         for (let x = pitch * 0.5; x < width; x += pitch) {
           const nx = x * invWidth;
+          const w1 = Math.sin(x * 0.011 + yWave);
+          const w2 = Math.cos((x * 0.72 + y * 0.86) * 0.009);
+          const waveMix = clamp01(0.45 + 0.26 * w1 + 0.2 * w2);
 
-          // Layered continuous halftone wave interference matching Cloudflare pattern
-          const w1 = Math.sin(x * 0.011 - t * 0.85 + Math.cos(y * 0.008) * 1.3);
-          const w2 = Math.cos((x * 0.72 + y * 0.86) * 0.009 + t * 0.55);
-          const w3 = Math.sin((nx - 0.5) * 4.4 + (ny - 0.78) * 3.8 - t * 0.7);
-          const waveMix = clamp01(0.5 + 0.24 * w1 + 0.17 * w2 + 0.14 * w3);
-
-          // Radial horizon falloff centered toward bottom middle
-          const hx = (x - horizonCenterX) * invWidth;
+          const hx = (x - width * 0.5) * invWidth;
           const horizonMound =
             horizonFactor * Math.max(0, 1 - Math.abs(hx) * 1.35);
 
-          // Keep ambient texture softer in primary text reading zone while leaving cursor interaction lively
           const readingDamp =
-            isHero && nx < 0.62 && ny > 0.14 && ny < 0.86 ? 0.52 : 1;
+            isHero && nx < 0.62 && ny > 0.14 && ny < 0.86 ? 0.55 : 1;
 
-          // Pointer cursor field
           let cursorBoost = 0;
-          if (pointerInfluence > 0.01 && pointer.x > -200) {
+          if (hasCursor) {
             const dx = x - pointer.x;
             const dy = y - pointer.y;
             const distSq = dx * dx + dy * dy;
-            if (distSq < cursorRadiusPx * cursorRadiusPx) {
+            if (distSq < cursorRadiusSq) {
               const dist = Math.sqrt(distSq);
               const prox = 1 - dist / cursorRadiusPx;
-              const ringPulse =
-                Math.sin(dist * 0.055 - timeSec * 3.2) * 0.12 + 0.88;
-              cursorBoost = Math.pow(prox, 1.55) * ringPulse * pointerInfluence;
+              const ringMod = Math.sin(dist * 0.055) * 0.08 + 0.92;
+              cursorBoost = prox * prox * ringMod * pointerInfluence;
             }
           }
 
-          // Click wave ring ripple
           let rippleBoost = 0;
-          for (let r = 0; r < ripples.length; r += 1) {
-            const wave = ripples[r]!;
-            const dx = x - (wave.x + 12);
-            const dy = y - (wave.y + 12);
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const front = wave.age * 460;
-            const band = Math.abs(dist - front);
-            if (band < 64) {
-              const strength =
-                (1 - band / 64) * (1 - wave.age / 0.85) * 0.9;
-              if (strength > rippleBoost) rippleBoost = strength;
+          if (hasRipples) {
+            for (let r = 0; r < ripples.length; r += 1) {
+              const wave = ripples[r]!;
+              const dx = x - wave.x;
+              const dy = y - wave.y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              const front = wave.age * 460;
+              const band = Math.abs(dist - front);
+              if (band < 60) {
+                const strength =
+                  (1 - band / 60) * (1 - wave.age / 0.75) * 0.85;
+                if (strength > rippleBoost) rippleBoost = strength;
+              }
             }
           }
 
           const energy = clamp01(
-            (waveMix * 0.42 + horizonMound) * readingDamp +
+            (waveMix * 0.36 + horizonMound) * readingDamp +
               Math.max(cursorBoost, rippleBoost * 0.85) * 0.92,
           );
 
@@ -283,7 +252,6 @@ export function InteractiveGridBackground({
         }
       }
 
-      // Draw all halftone buckets in 6 ultra-fast GPU fill passes
       for (let b = 0; b < BUCKET_COUNT; b += 1) {
         const xs = bucketX[b]!;
         const ys = bucketY[b]!;
@@ -292,24 +260,23 @@ export function InteractiveGridBackground({
 
         const ratio = b / (BUCKET_COUNT - 1);
         const radius =
-          baseRadius + (maxRadius - baseRadius) * Math.pow(ratio, 1.25);
+          baseRadius + (maxRadius - baseRadius) * (ratio * ratio * 0.65 + ratio * 0.35);
 
-        // Smooth progression: subtle slate base -> soft Sovereign Viridian -> restrained mint peak
         let fillColor: string;
         if (b <= 1) {
           const alpha =
-            (palette.minAlpha + ratio * palette.maxWaveAlpha * 0.4) *
+            (palette.minAlpha + ratio * palette.maxWaveAlpha * 0.42) *
             scaleAlpha;
           fillColor = `rgba(${palette.baseRgb}, ${alpha.toFixed(3)})`;
-        } else if (b <= 3) {
+        } else if (b <= 2) {
           const alpha =
             (palette.minAlpha + ratio * palette.maxWaveAlpha * 0.85) *
             scaleAlpha;
           fillColor = `rgba(${palette.accentRgb}, ${alpha.toFixed(3)})`;
         } else {
           const alpha =
-            (palette.maxWaveAlpha * 0.48 +
-              Math.pow(ratio, 1.45) * palette.maxCursorAlpha * 0.56) *
+            (palette.maxWaveAlpha * 0.52 +
+              ratio * ratio * palette.maxCursorAlpha * 0.6) *
             scaleAlpha;
           fillColor = `rgba(${palette.peakRgb}, ${alpha.toFixed(3)})`;
         }
@@ -326,12 +293,37 @@ export function InteractiveGridBackground({
       }
     };
 
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFrame(0.016);
+    };
+
     const stopLoop = () => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
       lastTime = 0;
+    };
+
+    const needsAnimation = () => {
+      if (prefersReducedMotion) return false;
+      if (ripples.length > 0) return true;
+      const targetInfluence = pointerInside ? 1 : 0;
+      if (Math.abs(targetInfluence - pointerInfluence) > 0.005) return true;
+      if (
+        pointerInside &&
+        (Math.abs(pointer.targetX - pointer.x) > 0.35 ||
+          Math.abs(pointer.targetY - pointer.y) > 0.35)
+      ) {
+        return true;
+      }
+      return false;
     };
 
     const tick = (now: number) => {
@@ -344,16 +336,19 @@ export function InteractiveGridBackground({
       const dtSec = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
       lastTime = now;
 
-      drawFrame(now / 1000, dtSec);
-      rafId = requestAnimationFrame(tick);
+      drawFrame(dtSec);
+      if (needsAnimation()) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTime = 0;
+      }
     };
 
     const startLoop = () => {
-      if (prefersReducedMotion) {
-        drawFrame(0, 0.016);
+      if (prefersReducedMotion || document.visibilityState === "hidden") {
         return;
       }
-      if (rafId === null && document.visibilityState !== "hidden") {
+      if (rafId === null && needsAnimation()) {
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -362,28 +357,32 @@ export function InteractiveGridBackground({
       pointer.targetX = event.clientX;
       pointer.targetY = event.clientY;
       pointerInside = true;
+      if (prefersReducedMotion) return;
+      startLoop();
     };
 
     const onPointerDown = (event: PointerEvent) => {
       if (prefersReducedMotion) return;
-      if (ripples.length >= 4) ripples.shift();
+      if (ripples.length >= 3) ripples.shift();
       ripples.push({ x: event.clientX, y: event.clientY, age: 0 });
+      startLoop();
     };
 
     const onPointerLeave = () => {
       pointerInside = false;
+      startLoop();
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         stopLoop();
-      } else {
+      } else if (needsAnimation()) {
         startLoop();
       }
     };
 
     const themeObserver = new MutationObserver(() => {
-      if (prefersReducedMotion) drawFrame(0, 0.016);
+      drawFrame(0.016);
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -397,7 +396,6 @@ export function InteractiveGridBackground({
     resizeObserver?.observe(document.documentElement);
 
     resize();
-    startLoop();
 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -425,14 +423,8 @@ export function InteractiveGridBackground({
       aria-hidden="true"
       data-testid="interactive-grid-bg"
       data-theme-mode={themeMode}
-      style={
-        themeMode === "obsidian"
-          ? { filter: "blur(1.75px)" }
-          : undefined
-      }
       className={cn(
-        // -inset-3 provides seamless overscan bleed so dark-mode CSS blur never dims viewport edges
-        "pointer-events-none fixed -inset-3 z-0 h-[calc(100%+24px)] w-[calc(100%+24px)] select-none will-change-[filter]",
+        "pointer-events-none fixed inset-0 z-0 h-full w-full select-none",
         className,
       )}
     />

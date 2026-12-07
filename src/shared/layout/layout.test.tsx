@@ -27,13 +27,15 @@ describe("shared/layout", () => {
     expect(readStoredTheme()).toBe("stone");
   });
 
-  it("renders streamlined TitleBar breadcrumb, Quick Demo menu, and browser fallback", () => {
+  it("renders streamlined TitleBar breadcrumb, Back to Overview control, Quick Demo menu, and browser fallback", () => {
     const onRunSample = vi.fn();
     const onOpenTally = vi.fn();
+    const onReturnToOverview = vi.fn();
 
     render(
       <TitleBar
         sectionLabel="Clients"
+        onReturnToOverview={onReturnToOverview}
         demoActions={{
           onRunSample,
           onOpenTally,
@@ -44,6 +46,9 @@ describe("shared/layout", () => {
     expect(screen.getByText("Niti")).toBeDefined();
     expect(screen.getByText("Clients")).toBeDefined();
     expect(screen.queryByLabelText("Minimize window")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Overview" }));
+    expect(onReturnToOverview).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole("button", { name: /Quick Demo/ }));
     fireEvent.click(

@@ -1,5 +1,19 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import App from "../../App";
 import { MotionProvider } from "../../shared/motion";
 import { WelcomePage } from "./WelcomePage";
@@ -21,14 +35,16 @@ beforeAll(() => {
   }
 });
 
-describe("Landing page routing, deferred polling & workspace handoff", () => {
+describe("Landing page routing, reduced-motion runway & /book-demo History navigation", () => {
   beforeEach(() => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    window.history.replaceState({}, "", "/");
   });
 
   it("keeps hero cube solved and interactive under prefers-reduced-motion", async () => {
@@ -50,8 +66,7 @@ describe("Landing page routing, deferred polling & workspace handoff", () => {
           <WelcomePage
             theme="obsidian"
             onToggleTheme={vi.fn()}
-            onEnterWorkspace={vi.fn()}
-            onRunSample={vi.fn()}
+            onBookDemo={vi.fn()}
           />
         </MotionProvider>,
       );
@@ -66,15 +81,8 @@ describe("Landing page routing, deferred polling & workspace handoff", () => {
     }
   });
 
-  it("defers sidecar polling on / landing page, enters workspace on CTA click, and returns via Back to Overview", async () => {
-    const fetchSpy = vi.fn().mockImplementation(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({}), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
+  it("never polls desktop sidecar, routes / -> /book-demo on Try Niti Free, and supports browser popstate back/forward", async () => {
+    const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<App />);
@@ -82,61 +90,71 @@ describe("Landing page routing, deferred polling & workspace handoff", () => {
     expect(
       screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
     ).toBeDefined();
-    expect(screen.queryByText("01 / WORKBENCH")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open Workspace/i })).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Launch Interactive Demo" }),
-    );
+    const tryFreeButtons = screen.getAllByRole("button", {
+      name: /Try Niti Free/i,
+    });
+    fireEvent.click(tryFreeButtons[0]!);
 
     await waitFor(() => {
-      expect(screen.getByText("01 / WORKBENCH")).toBeDefined();
+      expect(window.location.pathname).toBe("/book-demo");
+      expect(
+        screen.getByText("TRY NITI FREE · BOOK DEMO"),
+      ).toBeDefined();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Back to Overview" }));
+    // Browser back via popstate returns to /
+    await act(async () => {
+      window.history.replaceState({}, "", "/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
 
     await waitFor(() => {
       expect(
         screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
       ).toBeDefined();
     });
-  });
 
-  it("bypasses landing page directly to workspace when ?workspace=1 is set", async () => {
-    const originalUrl = window.location.href;
-    window.history.replaceState({}, "", "/?workspace=1");
+    // Direct load of /book-demo renders intake page immediately
+    await act(async () => {
+      window.history.replaceState({}, "", "/book-demo");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
 
-    try {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockImplementation(() =>
-          Promise.resolve(
-            new Response(JSON.stringify({}), {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            }),
-          ),
-        ),
-      );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Full Name/i)).toBeDefined();
+    });
 
-      let unmountApp = () => {};
-      await act(async () => {
-        const rendered = render(<App />);
-        unmountApp = rendered.unmount;
-        await Promise.resolve();
-      });
-
+    fireEvent.click(
+      screen.getByRole("button", { name: "Back to Niti Overview" }),
+    );
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/");
       expect(
-        screen.queryByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
-      ).toBeNull();
-      expect(screen.getByText("01 / WORKBENCH")).toBeDefined();
-      expect(
-        screen.getByRole("button", { name: "Back to Overview" }),
+        screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
       ).toBeDefined();
+    });
 
-      unmountApp();
+    // Clicking Pipeline in LandingNav from /book-demo returns to / and scrolls to #welcome-pipeline
+    fireEvent.click(screen.getAllByRole("button", { name: /Try Niti Free/i })[0]!);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/book-demo");
+      expect(screen.getByLabelText(/Full Name/i)).toBeDefined();
+    });
+
+    const scrollIntoViewMock = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Pipeline" }));
+      await waitFor(() => {
+        expect(window.location.pathname).toBe("/");
+        expect(scrollIntoViewMock).toHaveBeenCalled();
+      });
     } finally {
-      window.history.replaceState({}, "", originalUrl);
+      Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
 });

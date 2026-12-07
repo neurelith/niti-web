@@ -58,7 +58,7 @@ body,
   color: var(--niti-approval-text);
 }
 
-#root :is(button, a, input):focus-visible {
+#root :is(button, a, input, textarea):focus-visible {
   outline: 2px solid var(--niti-focus-ring);
   outline-offset: 2px;
 }

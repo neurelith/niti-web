@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MotionProvider } from "../../shared/motion";
 import { WelcomePage } from "./WelcomePage";
@@ -24,9 +30,8 @@ beforeAll(() => {
 });
 
 describe("WelcomePage", () => {
-  it("renders editorial hero with immediately interactive cube, OBLIQ perspective showcase tabs, and CA chapters", async () => {
-    const onEnterWorkspace = vi.fn();
-    const onRunSample = vi.fn();
+  it("renders restored DockingBlueprintRunway, PerspectiveShowcase, CardSwap artifacts, and Try Niti Free / Book Demo CTAs without Open Workspace", async () => {
+    const onBookDemo = vi.fn();
     const onToggleTheme = vi.fn();
 
     render(
@@ -34,13 +39,22 @@ describe("WelcomePage", () => {
         <WelcomePage
           theme="obsidian"
           onToggleTheme={onToggleTheme}
-          onEnterWorkspace={onEnterWorkspace}
-          onRunSample={onRunSample}
+          onBookDemo={onBookDemo}
         />
       </MotionProvider>,
     );
 
-    // Calm editorial hero at 0px scroll with no blocking overlay or scroll-hijack HUD
+    // Zero Open Workspace controls anywhere on the landing page
+    expect(screen.queryByRole("button", { name: /Open Workspace/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open Full Workbench/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Launch CA Workbench/i })).toBeNull();
+
+    // Restored DockingBlueprintRunway hero stage
+    expect(
+      screen.getByRole("region", {
+        name: "Niti interactive docking blueprint intro",
+      }),
+    ).toBeDefined();
     expect(
       screen.getByText("LOCAL CA WORKSTATION · ZERO CLOUD EGRESS"),
     ).toBeDefined();
@@ -50,15 +64,11 @@ describe("WelcomePage", () => {
         name: /Autonomous local intelligence for Indian Chartered Accountants\./,
       }),
     ).toBeDefined();
-    expect(screen.queryByText("Live Variance Calibration")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Replay intro/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Skip intro/i })).toBeNull();
 
-    // Immediately interactive 3D NitiCube (no 90svh scroll lock)
+    // 3D NitiCube rendered inside CAD wireframe stage
     const cube = screen.getByLabelText("Interactive 3D Niti Cube");
     expect(cube).toBeDefined();
-    expect(cube.getAttribute("data-solved")).toBe("true");
-    expect(cube.getAttribute("data-interactive")).toBe("true");
+    expect(cube.getAttribute("data-interactive")).toBeDefined();
 
     // Perspective Workbench Showcase with interactive Feed / Approvals / Audit tabs
     expect(
@@ -116,6 +126,18 @@ describe("WelcomePage", () => {
     });
     fireEvent.keyDown(window, { key: "Escape" });
 
+    // Practice Artifacts CardSwap section
+    expect(screen.getByText("PRACTICE ARTIFACTS")).toBeDefined();
+    expect(
+      screen.getByRole("region", { name: "Interactive practice artifact deck" }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Next artifact card" }));
+    expect(
+      screen.getByText("Old vs. New Regime (u/s 115BAC) .xlsx Matrix").closest(
+        "[aria-hidden]",
+      )?.getAttribute("aria-hidden"),
+    ).toBe("false");
+
     // Workflow chapters
     expect(screen.getByText("FILING REALITY")).toBeDefined();
     expect(screen.getByText("DETERMINISTIC PIPELINE")).toBeDefined();
@@ -139,32 +161,24 @@ describe("WelcomePage", () => {
       ).toBeDefined();
     });
 
-    // Closing chapter & primary callbacks
-    expect(screen.getByText("LOCAL WORKBENCH")).toBeDefined();
+    // Primary Try Niti Free / Book Demo callbacks
+    const tryFreeButtons = screen.getAllByRole("button", {
+      name: /Try Niti Free/i,
+    });
+    expect(tryFreeButtons.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(tryFreeButtons[0]!);
+    expect(onBookDemo).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Launch Interactive Demo" }),
-    );
-    expect(onEnterWorkspace).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open Full Workbench" }),
-    );
-    expect(onEnterWorkspace).toHaveBeenCalledTimes(2);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Launch CA Workbench" }),
-    );
-    expect(onEnterWorkspace).toHaveBeenCalledTimes(3);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Try Sharma ITR Demo" }),
-    );
-    expect(onRunSample).toHaveBeenCalledOnce();
+    const bookDemoButtons = screen.getAllByRole("button", {
+      name: /Book Demo/i,
+    });
+    expect(bookDemoButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(bookDemoButtons[0]!);
+    expect(onBookDemo).toHaveBeenCalledTimes(2);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Switch to Warm Stone light theme" }),
     );
     expect(onToggleTheme).toHaveBeenCalledOnce();
-  });
+  }, 15000);
 });

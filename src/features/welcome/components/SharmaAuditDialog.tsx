@@ -12,16 +12,14 @@ import {
 import { cn } from "../../../shared/ui/cn";
 
 export interface SharmaAuditDialogProps {
-  onRunSample?: () => void;
-  onEnterWorkspace?: () => void;
+  onBookDemo?: () => void;
   triggerVariant?: "card" | "inline" | "strip";
   compact?: boolean;
   className?: string;
 }
 
 export function SharmaAuditDialog({
-  onRunSample,
-  onEnterWorkspace,
+  onBookDemo,
   triggerVariant = "card",
   compact = false,
   className,
@@ -139,34 +137,16 @@ export function SharmaAuditDialog({
             </div>
 
             <div className="flex items-center gap-2">
-              {onRunSample ? (
+              {onBookDemo ? (
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={() => {
                     setOpen(false);
-                    onRunSample();
-                  }}
-                  leftIcon={
-                    <FileSpreadsheet
-                      size={13}
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  Run live Sharma sample
-                </Button>
-              ) : onEnterWorkspace ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setOpen(false);
-                    onEnterWorkspace();
+                    onBookDemo();
                   }}
                 >
-                  Open Workspace
+                  Try Niti Free
                 </Button>
               ) : null}
             </div>

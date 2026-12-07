@@ -1,8 +1,12 @@
 export { WelcomePage, type WelcomePageProps } from "./WelcomePage";
 export {
-  HeroSection,
-  type HeroSectionProps,
-} from "./components/HeroSection";
+  ArtifactsDeckSection,
+  type ArtifactsDeckSectionProps,
+} from "./components/ArtifactsDeckSection";
+export {
+  DockingBlueprintRunway,
+  type DockingBlueprintRunwayProps,
+} from "./components/DockingBlueprintRunway";
 export {
   LandingNav,
   type LandingNavProps,

@@ -1,5 +1,6 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarCheck2 } from "lucide-react";
 import { motion } from "motion/react";
+import { useEffect } from "react";
 import type { CubeAgentState } from "../../entities/cube";
 import type { ThemeMode } from "../../shared/layout/theme";
 import { ScrollTextReveal, smoothTransition } from "../../shared/motion";
@@ -9,10 +10,12 @@ import {
   BlurFade,
   Button,
   InteractiveGridBackground,
+  SpecularButton,
   SpotlightCard,
 } from "../../shared/ui";
+import { ArtifactsDeckSection } from "./components/ArtifactsDeckSection";
 import { BentoShowcase } from "./components/BentoShowcase";
-import { HeroSection } from "./components/HeroSection";
+import { DockingBlueprintRunway } from "./components/DockingBlueprintRunway";
 import { LandingNav } from "./components/LandingNav";
 import { PerspectiveShowcase } from "./components/PerspectiveShowcase";
 import { ReconciliationCompare } from "./components/ReconciliationCompare";
@@ -20,8 +23,9 @@ import { ReconciliationCompare } from "./components/ReconciliationCompare";
 export interface WelcomePageProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
-  onEnterWorkspace: () => void;
-  onRunSample?: () => void;
+  onBookDemo: (prefillContext?: string) => void;
+  initialSection?: string;
+  onInitialSectionHandled?: () => void;
   cubeState?: CubeAgentState;
   cubePaused?: boolean;
 }
@@ -29,11 +33,23 @@ export interface WelcomePageProps {
 export function WelcomePage({
   theme,
   onToggleTheme,
-  onEnterWorkspace,
-  onRunSample,
+  onBookDemo,
+  initialSection,
+  onInitialSectionHandled,
   cubeState = "idle",
   cubePaused = false,
 }: WelcomePageProps) {
+  useEffect(() => {
+    if (!initialSection || typeof document === "undefined") return undefined;
+    const rafId = requestAnimationFrame(() => {
+      const target = document.getElementById(initialSection);
+      if (target && typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      onInitialSectionHandled?.();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [initialSection, onInitialSectionHandled]);
   return (
     <motion.div
       key="niti-welcome-page"
@@ -52,23 +68,20 @@ export function WelcomePage({
       <LandingNav
         theme={theme}
         onToggleTheme={onToggleTheme}
-        onEnterWorkspace={onEnterWorkspace}
+        onBookDemo={() => onBookDemo()}
+        currentRoute="home"
       />
 
       <main className="relative z-[1]">
-        {/* Editorial Hero + Immediately Interactive NitiCube */}
-        <HeroSection
-          onEnterWorkspace={onEnterWorkspace}
-          onRunSample={onRunSample}
+        {/* Restored 60fps Scroll-Choreographed 3D Cube Solve + CAD Wireframe + Telemetry Runway */}
+        <DockingBlueprintRunway
+          onBookDemo={onBookDemo}
           cubeState={cubeState}
           cubePaused={cubePaused}
         />
 
-        {/* OBLIQ-Inspired Scroll-Driven 3D Perspective Workbench Showcase */}
-        <PerspectiveShowcase
-          onEnterWorkspace={onEnterWorkspace}
-          onRunSample={onRunSample}
-        />
+        {/* Scroll-Driven 3D Perspective Workbench Showcase */}
+        <PerspectiveShowcase onBookDemo={onBookDemo} />
 
         <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-24 px-5 pb-28 sm:gap-32 sm:px-8">
           {/* Chapter 1: Scroll-Revealed Filing Thesis + AccordionOS Checkpoint Stage */}
@@ -122,6 +135,9 @@ export function WelcomePage({
             <AnimatedBeamPipeline />
           </section>
 
+          {/* Interactive Practice Artifact Deck (React Bits CardSwap + TrueFocus) */}
+          <ArtifactsDeckSection onBookDemo={onBookDemo} />
+
           {/* Chapter 3: Interactive Reconciliation Compare & Governance Pillars */}
           <section id="welcome-reconcile" className="scroll-mt-28">
             <BlurFade inView delay={0.02} duration={0.22}>
@@ -165,7 +181,7 @@ export function WelcomePage({
             >
               <div>
                 <p className="font-mono-tabular text-[11px] tracking-[0.06em] uppercase text-[var(--niti-text-tertiary)]">
-                  LOCAL WORKBENCH
+                  TRY NITI ON YOUR DESK
                 </p>
                 <h2 className="font-display-swiss mt-2 text-[30px] text-[var(--niti-text-primary)] sm:text-[36px]">
                   <span className="font-normal text-[var(--niti-text-secondary)]">
@@ -181,15 +197,35 @@ export function WelcomePage({
                 </h2>
               </div>
 
-              <Button
-                variant="primary"
-                onClick={onEnterWorkspace}
-                rightIcon={
-                  <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />
-                }
-              >
-                Launch CA Workbench
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <SpecularButton
+                  tone="obsidian"
+                  size="md"
+                  onClick={() => onBookDemo()}
+                  rightIcon={
+                    <ArrowRight size={15} strokeWidth={1.6} aria-hidden="true" />
+                  }
+                >
+                  Try Niti Free
+                </SpecularButton>
+
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => onBookDemo("Walkthrough Demo")}
+                  className="h-10 rounded-full px-4"
+                  leftIcon={
+                    <CalendarCheck2
+                      size={14}
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                      className="text-[var(--accent-viridian)]"
+                    />
+                  }
+                >
+                  Book Demo
+                </Button>
+              </div>
             </SpotlightCard>
 
             <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--niti-hairline)] pt-5 text-[11px] text-[var(--niti-text-tertiary)]">

@@ -26,8 +26,10 @@ import {
   AnimatedBeamPipeline,
   Badge,
   BlurFade,
+  BorderGlow,
   Button,
   Card,
+  CardSwap,
   CompareSlider,
   DataTable,
   DecryptedText,
@@ -40,8 +42,16 @@ import {
   ProgressiveBlur,
   RichPopover,
   RollingNumber,
+  RotatingText,
+  SelectableCard,
+  SelectableCardGroup,
   Skeleton,
+  SpecularButton,
   SpotlightCard,
+  Stepper,
+  TactileToken,
+  TiltedCard,
+  TrueFocus,
 } from "./index";
 
 describe("shared/motion presets", () => {
@@ -391,5 +401,90 @@ describe("shared/ui primitives", () => {
         screen.queryByRole("dialog", { name: "Sharma Breakdown" }),
       ).toBeNull();
     });
+  });
+
+  it("renders React Bits and Astryx primitives (SpecularButton, CardSwap, Stepper, SelectableCardGroup, TactileToken, RotatingText, TrueFocus)", () => {
+    const onSpecClick = vi.fn();
+    const onRoleChange = vi.fn();
+    const onFeatureChange = vi.fn();
+    const onTokenClick = vi.fn();
+    const onStepSelect = vi.fn();
+
+    render(
+      <MotionProvider>
+        <div>
+          <SpecularButton tone="viridian" onClick={onSpecClick}>
+            Try Niti Free
+          </SpecularButton>
+
+          <BorderGlow>
+            <TiltedCard>
+              <RotatingText texts={["Form 16", "AIS Triage"]} />
+              <TrueFocus words={["Sec 115BAC", "SHA-256"]} />
+            </TiltedCard>
+          </BorderGlow>
+
+          <CardSwap
+            items={[
+              { id: "c1", eyebrow: "01", title: "Card One", metric: "OK", body: "Body 1" },
+              { id: "c2", eyebrow: "02", title: "Card Two", metric: "OK", body: "Body 2" },
+            ]}
+          />
+
+          <Stepper
+            steps={[
+              { id: "s1", label: "Step One" },
+              { id: "s2", label: "Step Two" },
+            ]}
+            currentStep={0}
+            onStepSelect={onStepSelect}
+          >
+            <div>Step content</div>
+          </Stepper>
+
+          <SelectableCardGroup
+            mode="single"
+            label="Role"
+            value="Partner"
+            onValueChange={onRoleChange}
+          >
+            <SelectableCard value="Partner" title="Partner" />
+            <SelectableCard value="Article" title="Article" />
+          </SelectableCardGroup>
+
+          <SelectableCardGroup
+            mode="multiple"
+            label="Features"
+            values={["AIS"]}
+            onValuesChange={onFeatureChange}
+          >
+            <SelectableCard value="AIS" title="AIS" />
+            <SelectableCard value="Tally" title="Tally" />
+          </SelectableCardGroup>
+
+          <TactileToken label="LinkedIn" selected={false} onClick={onTokenClick} />
+        </div>
+      </MotionProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Niti Free" }));
+    expect(onSpecClick).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next artifact card" }));
+    expect(
+      screen.getByText("Card Two").closest("[aria-hidden]")?.getAttribute("aria-hidden"),
+    ).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: /Step Two/i }));
+    expect(onStepSelect).toHaveBeenCalledWith(1);
+
+    fireEvent.click(screen.getByText("Article"));
+    expect(onRoleChange).toHaveBeenCalledWith("Article");
+
+    fireEvent.click(screen.getByText("Tally"));
+    expect(onFeatureChange).toHaveBeenCalledWith(["AIS", "Tally"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "LinkedIn" }));
+    expect(onTokenClick).toHaveBeenCalledOnce();
   });
 });

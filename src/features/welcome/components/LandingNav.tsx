@@ -1,35 +1,48 @@
-import { ArrowRight, Moon, Sun } from "lucide-react";
+import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react";
 import type { ThemeMode } from "../../../shared/layout/theme";
 import { Button } from "../../../shared/ui";
 
 export interface LandingNavProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
-  onEnterWorkspace: () => void;
+  onBookDemo: () => void;
+  currentRoute?: "home" | "book-demo";
+  onNavigateHome?: (targetSectionId?: string) => void;
 }
 
 const NAV_ANCHORS = [
   { id: "welcome-showcase", label: "Workbench" },
   { id: "welcome-pipeline", label: "Pipeline" },
+  { id: "welcome-artifacts", label: "Artifacts" },
   { id: "welcome-reconcile", label: "Reconcile" },
-  { id: "welcome-governance", label: "Governance" },
 ] as const;
 
 export function LandingNav({
   theme,
   onToggleTheme,
-  onEnterWorkspace,
+  onBookDemo,
+  currentRoute = "home",
+  onNavigateHome,
 }: LandingNavProps) {
   const isObsidian = theme === "obsidian";
+  const isDemoPage = currentRoute === "book-demo";
 
   function scrollToSection(id: string) {
+    if (isDemoPage && onNavigateHome) {
+      onNavigateHome(id);
+      return;
+    }
     const el = document.getElementById(id);
     if (el && typeof el.scrollIntoView === "function") {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
-  function scrollToTop() {
+  function handleBrandClick() {
+    if (isDemoPage && onNavigateHome) {
+      onNavigateHome();
+      return;
+    }
     if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -40,8 +53,8 @@ export function LandingNav({
       <header className="pointer-events-auto flex h-12 w-full max-w-[820px] items-center justify-between gap-3 rounded-full border border-[var(--niti-dock-border)] bg-[var(--niti-dock-bg)] px-3.5 shadow-[var(--niti-specular-top),var(--niti-dock-shadow)] backdrop-blur-md sm:px-4">
         <button
           type="button"
-          onClick={scrollToTop}
-          aria-label="Niti — Scroll to top"
+          onClick={handleBrandClick}
+          aria-label={isDemoPage ? "Niti — Back to home" : "Niti — Scroll to top"}
           className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1 pr-2 pl-1 text-left transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--niti-focus-ring)] focus-visible:outline-none"
         >
           <img
@@ -94,17 +107,31 @@ export function LandingNav({
             )}
           </button>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onEnterWorkspace}
-            className="rounded-full px-3.5"
-            rightIcon={
-              <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
-            }
-          >
-            Open Workspace
-          </Button>
+          {isDemoPage ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigateHome?.()}
+              className="rounded-full px-3.5"
+              leftIcon={
+                <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
+              }
+            >
+              Back to Overview
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onBookDemo}
+              className="rounded-full px-3.5"
+              rightIcon={
+                <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
+              }
+            >
+              Try Niti Free
+            </Button>
+          )}
         </div>
       </header>
     </div>

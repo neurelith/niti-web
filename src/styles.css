@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "./styles/themes.css";
+@import "./styles/tokens.css";
+
+/* Niti: clean, calm, tailored CA workstation. */
+
+:root {
+  font-family: var(--font-sans);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--niti-canvas);
+  color: var(--niti-text-primary);
+}
+
+.niti-workspace-stack > div,
+.niti-workspace-stack > section,
+.niti-workspace-stack > form {
+  flex-shrink: 0;
+}
+
+/* Harmonize legacy Onboarding button & focus ring inside Drawer */
+#root button[class*="bg-sky-"] {
+  height: 34px;
+  padding-inline: 14px;
+  background: var(--niti-btn-primary-bg);
+  color: var(--niti-btn-primary-text);
+  border: 1px solid var(--niti-btn-primary-border);
+  box-shadow: var(--niti-btn-primary-shadow);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#root button[class*="bg-sky-"]:hover {
+  filter: brightness(0.95);
+}
+
+[data-theme="stone"] [class*="bg-amber-900"] {
+  background-color: var(--niti-approval-soft);
+}
+
+[data-theme="stone"] [class*="text-amber-300"] {
+  color: var(--niti-approval-text);
+}
+
+#root :is(button, a, input):focus-visible {
+  outline: 2px solid var(--niti-focus-ring);
+  outline-offset: 2px;
+}
+
+#root main [role="status"] {
+  color: var(--niti-accent-text);
+}
